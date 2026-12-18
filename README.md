@@ -2,6 +2,8 @@
 
 Dictation for the Mac that runs entirely on your computer. Hold a key, speak, and Ovoz types what you said into whatever app you're in. It supports 73 languages, needs no account and no internet once a language is downloaded, and is free.
 
+**Website: [get-ovoz.vercel.app](https://get-ovoz.vercel.app)**
+
 Speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) by Daniil Karaush. Ovoz is GPL-3.0, like tinyasr.
 
 ## Install
@@ -71,3 +73,4 @@ Here is what happens to your words, all on the Mac:
 | `Sources/AI.swift` | Apple Intelligence |
 | `Sources/Store.swift` | Settings and history |
 | `Sources/Hub.swift`, `Pill.swift`, `Onboarding.swift` | Interface |
+| `site/` | The website: one static page, deployed with `npx vercel deploy --prod` from that folder |

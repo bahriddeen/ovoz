@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ovoz: dictation for the Mac that never leaves it</title>
+<meta name="description" content="Hold fn and speak. Ovoz types what you say into any Mac app. Offline, free and open source, in 73 languages.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Ovoz: hold fn and speak">
+<meta property="og:description" content="Offline dictation for macOS. Free, open source, 73 languages.">
+<meta property="og:image" content="/assets/og.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icon.png">
+<link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Geist"; src: url("/assets/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/assets/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* One accent, the pomegranate red of the app icon. Interactive things are full pills, surfaces are 20px, keys are 8px like the app's keycaps. */
+:root {
+  --bg: #f3f3f1; --surface: #fbfbfa; --raised: #e8e8e5;
+  --ink: #17171a; --muted: #55555c; --faint: #8b8b93;
+  --line: rgb(23 23 26 / .1);
+  --red: #a3241b; --red-hover: #8c1d15; --on-red: #fff7f5; --red-text: #a3241b;
+  --shadow: 0 1px 0 rgb(255 255 255 / .7) inset, 0 30px 60px -30px rgb(60 20 15 / .25);
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111113; --surface: #19191c; --raised: #26262a;
+    --ink: #ededef; --muted: #a3a3ab; --faint: #75757d;
+    --line: rgb(255 255 255 / .09);
+    --red: #c0342a; --red-hover: #d13d32; --on-red: #fff7f5; --red-text: #f07a6e;
+    --shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 30px 60px -30px rgb(0 0 0 / .6);
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
+a { color: inherit; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: clamp(2rem, 4.2vw, 3.25rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 54ch; margin-top: 20px; font-size: 1.1rem; text-wrap: pretty; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+section { padding: 128px 0; }
+:focus-visible { outline: 2px solid var(--red-text); outline-offset: 3px; border-radius: 6px; }
+
+kbd { font: 500 .62em/1 var(--sans); display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.35em; padding: 0 .35em; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); vertical-align: .12em; letter-spacing: 0; color: var(--ink); }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 999px; font: 500 16px/1 var(--sans); text-decoration: none; white-space: nowrap; transition: transform .2s cubic-bezier(.16,1,.3,1), background-color .2s; }
+.btn:active { transform: scale(.98); }
+.btn svg { width: 18px; height: 18px; fill: currentColor; }
+.btn-red { background: var(--red); color: var(--on-red); box-shadow: 0 1px 0 rgb(255 255 255 / .18) inset, 0 8px 20px -10px var(--red); }
+.btn-red:hover { background: var(--red-hover); }
+.btn-quiet { color: var(--ink); border: 1px solid var(--line); }
+.btn-quiet:hover { background: var(--surface); }
+.btn-sm { height: 38px; padding: 0 16px; font-size: 14.5px; }
+
+/* nav */
+.nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid transparent; }
+.nav .wrap { display: flex; align-items: center; height: 64px; gap: 32px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -.02em; text-decoration: none; }
+.brand img { width: 30px; height: 30px; }
+.nav-links { display: flex; gap: 28px; margin-left: auto; font-size: 15px; }
+.nav-links a { text-decoration: none; color: var(--muted); transition: color .2s; }
+.nav-links a:hover { color: var(--ink); }
+.gh { display: flex; color: var(--muted); }
+.gh:hover { color: var(--ink); }
+.gh svg { width: 20px; height: 20px; fill: currentColor; }
+
+/* hero */
+.hero { padding: 72px 0 112px; }
+.hero .wrap { display: grid; grid-template-columns: 1fr 1.08fr; gap: 72px; align-items: center; }
+.hero h1 { font-size: clamp(3rem, 6.4vw, 5.5rem); line-height: .98; letter-spacing: -.045em; font-weight: 600; }
+.hero h1 kbd { border-radius: 14px; border-width: 1.5px; box-shadow: 0 2px 0 var(--line); }
+.hero .lede { font-size: 1.25rem; max-width: 30ch; margin-top: 28px; }
+.ctas { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
+
+/* the demo: a page you're typing into, with Ovoz's real pill at the bottom */
+.demo { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); height: 440px; overflow: hidden; }
+.doc { padding: 36px 40px; font-size: 19px; line-height: 1.6; letter-spacing: -.01em; white-space: pre-wrap; min-height: 100%; }
+.doc .typed { animation: land .5s cubic-bezier(.16,1,.3,1); }
+.doc .hintline { color: var(--faint); }
+.caret { display: inline-block; width: 2px; height: 1.15em; background: var(--red-text); vertical-align: -.2em; margin-left: 1px; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes land { from { background: color-mix(in srgb, var(--red-text) 18%, transparent); } to { background: transparent; } }
+
+.stage { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.preview { max-width: min(412px, 86%); padding: 9px 14px; border-radius: 12px; background: rgb(18 18 18 / .92); border: .5px solid rgb(255 255 255 / .14); color: rgb(255 255 255 / .9); font-size: 13px; line-height: 1.4; opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .3s cubic-bezier(.16,1,.3,1); }
+.preview.on { opacity: 1; transform: none; }
+.pill { display: flex; align-items: center; justify-content: center; gap: 10px; height: 7px; width: 38px; border-radius: 999px; background: rgb(18 18 18 / .32); border: .5px solid rgb(255 255 255 / .3); color: #fff; overflow: hidden; transition: width .32s cubic-bezier(.3,1.25,.5,1), height .32s cubic-bezier(.3,1.25,.5,1), background-color .2s; }
+.pill > * { display: none; }
+.pill.listening, .pill.working, .pill.done { background: rgb(18 18 18 / .92); border-color: rgb(255 255 255 / .14); box-shadow: 0 4px 24px rgb(0 0 0 / .25); }
+.pill.listening { width: 160px; height: 36px; }
+.pill.listening .wave, .pill.listening .lang { display: flex; }
+.pill.working { width: 64px; height: 28px; }
+.pill.working .dots { display: flex; }
+.pill.done { width: 40px; height: 28px; }
+.pill.done .check { display: block; }
+.wave { align-items: center; gap: 3px; height: 20px; }
+.wave i { width: 3px; height: 3px; border-radius: 2px; background: #fff; transition: height 90ms ease-out; }
+.lang { font-size: 10px; font-weight: 500; color: rgb(255 255 255 / .55); white-space: nowrap; }
+.dots { gap: 5px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: #fff; animation: dot 1s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .16s; } .dots i:nth-child(3) { animation-delay: .32s; }
+@keyframes dot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+.check { width: 12px; height: 12px; fill: #fff; }
+
+.try { display: flex; align-items: center; gap: 14px; margin-top: 18px; color: var(--muted); font-size: 15px; }
+.fnkey { font: 500 17px/1 var(--sans); width: 54px; height: 46px; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 3px 0 var(--line); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .08s, box-shadow .08s; }
+.fnkey.down { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+
+/* privacy */
+.privacy .wrap { display: grid; grid-template-columns: 7fr 4fr; gap: 96px; align-items: end; }
+.privacy h2 { font-size: clamp(2.5rem, 5.6vw, 4.5rem); max-width: 12ch; }
+.facts { margin: 0; }
+.facts div { padding: 22px 0; border-top: 1px solid var(--line); }
+.facts dt { font-weight: 600; letter-spacing: -.01em; }
+.facts dd { margin: 4px 0 0; color: var(--muted); font-size: 15.5px; }
+
+/* before and after */
+.clean { background: var(--surface); border-block: 1px solid var(--line); }
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 40px; align-items: stretch; margin-top: 64px; }
+.pair figure { margin: 0; }
+.pair figcaption { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+.said { font: 400 17px/1.75 var(--mono); color: var(--muted); letter-spacing: -.01em; }
+.said s { text-decoration-color: var(--red-text); text-decoration-thickness: 1.5px; }
+.said b { font-weight: 500; color: var(--red-text); }
+.typedout { font-size: 24px; line-height: 1.5; letter-spacing: -.02em; font-weight: 500; }
+.arrow { align-self: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--faint); }
+.arrow svg { width: 18px; height: 18px; fill: currentColor; }
+.steps { list-style: none; margin: 72px 0 0; padding: 28px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 28px; counter-reset: s; font-size: 15px; color: var(--muted); }
+.steps li { counter-increment: s; }
+.steps li::before { content: counter(s); font: 500 12px/1 var(--mono); color: var(--red-text); margin-right: 8px; }
+
+/* style */
+.style .wrap { display: grid; grid-template-columns: 1fr 1.15fr; gap: 80px; align-items: center; }
+.styler { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 28px; }
+.seg { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.seg > button, .seg > span { position: relative; z-index: 1; font: 500 14px/1 var(--sans); padding: 10px 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); white-space: nowrap; transition: color .35s; }
+.seg > button { cursor: pointer; }
+.seg > button:hover { color: var(--ink); }
+.seg .thumb { position: absolute; top: 4px; bottom: 4px; left: 0; width: var(--w, 0); transform: translateX(var(--x, 0)); border-radius: 999px; background: var(--raised); transition: transform .55s cubic-bezier(.3,1.25,.5,1), width .55s cubic-bezier(.3,1.25,.5,1); }
+.seg [aria-selected="true"] { color: var(--ink); }
+.tones .thumb { background: var(--red); }
+.tones .on { color: var(--on-red); }
+.sample { font-size: clamp(1.6rem, 2.7vw, 2.35rem); line-height: 1.28; letter-spacing: -.025em; font-weight: 500; margin: 48px 4px 44px; min-height: 2.56em; }
+.sample .g { display: inline-block; max-width: 1em; white-space: pre; vertical-align: bottom; transition: max-width .5s cubic-bezier(.16,1,.3,1), opacity .35s, color .35s; }
+.sample .g.gone { max-width: 0; opacity: 0; color: var(--red-text); }
+.sample .g.flip { animation: flip .7s cubic-bezier(.16,1,.3,1); }
+@keyframes flip { 0% { transform: translateY(-.4em); opacity: 0; color: var(--red-text); } 60% { color: var(--red-text); } }
+.styler .foot { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; padding-top: 22px; border-top: 1px solid var(--line); }
+.styler .note { font-size: 13.5px; color: var(--faint); transition: opacity .25s; }
+.style ul { list-style: none; padding: 0; margin: 36px 0 0; display: grid; gap: 18px; }
+.style li { padding-left: 18px; border-left: 2px solid var(--line); color: var(--muted); font-size: 16px; }
+.style li strong { color: var(--ink); font-weight: 600; display: block; }
+
+/* languages */
+.langs { list-style: none; padding: 0; margin: 64px 0 0; display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: clamp(1.25rem, 2.3vw, 1.9rem); letter-spacing: -.02em; line-height: 1.5; color: var(--faint); }
+.langs li { transition: color .25s; }
+.langs li:hover { color: var(--ink); }
+.langs li.in { color: var(--red-text); font-weight: 500; }
+.legend { margin-top: 36px; font-size: 15px; color: var(--muted); }
+.legend span { color: var(--red-text); font-weight: 500; }
+
+/* keys */
+.keys .wrap > h2 { max-width: 14ch; }
+.keygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; margin-top: 56px; }
+.key { display: grid; grid-template-columns: 150px 1fr; gap: 24px; padding: 26px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.key .caps { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--faint); }
+.key kbd { font-size: 15px; height: 32px; min-width: 34px; padding: 0 10px; vertical-align: 0; }
+.key p { color: var(--muted); font-size: 16px; }
+.key p strong { color: var(--ink); font-weight: 600; }
+.keys .note { margin-top: 28px; color: var(--muted); font-size: 15px; }
+
+/* install */
+.install { background: var(--surface); border-top: 1px solid var(--line); }
+.install .wrap { display: grid; grid-template-columns: 1fr 1.3fr; gap: 96px; }
+.install .wrap > *, .hero .wrap > *, .style .wrap > * { min-width: 0; }
+.install ol { list-style: none; padding: 0; margin: 0; counter-reset: i; }
+.install ol li { counter-increment: i; position: relative; padding: 0 0 36px 52px; color: var(--muted); }
+.install ol li::before { content: counter(i); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font: 500 13px/1 var(--mono); color: var(--ink); }
+.install ol li strong { color: var(--ink); font-weight: 600; }
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 12px 12px 18px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); font: 400 14px/1.4 var(--mono); color: var(--ink); }
+.cmd code { white-space: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.copy { flex: none; font: 500 13px/1 var(--sans); height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.copy:active { transform: scale(.97); }
+.reqs { margin-top: 28px; color: var(--muted); font-size: 15px; max-width: 40ch; }
+.install .ctas { margin-top: 32px; }
+
+footer { padding: 48px 0 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; align-items: center; }
+footer nav { display: flex; gap: 24px; }
+footer a { text-decoration: none; }
+footer a:hover { color: var(--ink); }
+footer .brand { font-size: 15px; color: var(--ink); }
+footer .brand img { width: 22px; height: 22px; }
+
+/* the speech ribbon under the hero: what you said flows into the pill and comes out typed */
+.ribbon { position: relative; height: 300px; margin-top: -40px; overflow: hidden; }
+.ribbon svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ribbon .band { fill: none; stroke: var(--red); stroke-width: 44; stroke-linecap: round; }
+.ribbon .raw { font: 400 18px var(--mono); fill: var(--faint); white-space: pre; }
+.ribbon .out { font: 500 18px var(--sans); fill: var(--on-red); white-space: pre; letter-spacing: -.01em; }
+.ribbon .pill { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 118px; height: 44px; background: rgb(18 18 18 / .96); border-color: rgb(255 255 255 / .16); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+.ribbon .pill .wave { display: flex; }
+
+/* sections stack like sheets: the next one slides up over the last (layout only when motion is allowed) */
+section { background: var(--bg); }
+.motion .stack > section:first-child { position: sticky; }
+.motion .stack > section:first-child > .wrap { transform-origin: 50% 0; transform: translateY(calc(var(--cover, 0) * -48px)) scale(calc(1 - var(--cover, 0) * .06)); opacity: calc(1 - var(--cover, 0) * .75); }
+.motion .stack > section:last-child { position: relative; z-index: 1; border-radius: 40px 40px 0 0; box-shadow: 0 -30px 60px -40px rgb(0 0 0 / .4); }
+
+/* before and after is pinned and scrubbed by scroll (--pin runs 0 to 1 while it's held) */
+.motion .clean { height: calc(100vh + 1100px); padding: 0; }
+.motion .clean > .wrap { position: sticky; top: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding-block: 80px 40px; }
+.motion .clean .said s { text-decoration: none; background: linear-gradient(var(--red-text), var(--red-text)) no-repeat 0 58% / calc(clamp(0, (var(--pin) - var(--s0)) * 8, 1) * 100%) 1.5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; opacity: calc(1 - clamp(0, (var(--pin) - var(--s0)) * 8, 1) * .45); }
+.said s:first-of-type { --s0: .1; } .said s:last-of-type { --s0: .34; }
+.motion .clean .said b { color: color-mix(in srgb, var(--red-text) calc(clamp(0, (var(--pin) - var(--b0)) * 12, 1) * 100%), var(--muted)); }
+.said b:first-of-type { --b0: .04; } .said b:last-of-type { --b0: .27; }
+.motion .typedout span { opacity: clamp(0, calc((var(--pin) - .48 - var(--c) * .0055) * 40), 1); }
+.motion .steps li { opacity: clamp(.3, calc((var(--pin) - .05 - var(--i) * .12) * 8), 1); }
+
+/* the style demo is held while scrolling steps through Mail, Slack and Telegram */
+.motion .style { height: calc(100vh + 1000px); padding: 0; }
+.motion .style > .wrap { position: sticky; top: 0; min-height: 100vh; padding-block: 80px 40px; }
+
+/* the big privacy line fills in word by word as it rises */
+.motion .privacy h2 span { opacity: clamp(.16, calc((var(--enter, 1) - .2 - var(--i) * .07) * 10), 1); }
+
+/* the hero eases away as you leave it */
+.motion .hero > .wrap { transform: translateY(calc(var(--leave, 0) * -70px)); opacity: calc(1 - var(--leave, 0) * 1.1); }
+
+/* reveal: content is visible by default; JS opts sections into the entrance */
+@media (prefers-reduced-motion: no-preference) {
+  /* blocks arrive one after another (--d is set per block by the script) */
+  .js .reveal .r { opacity: 0; transform: translateY(32px); transition: opacity .9s cubic-bezier(.16,1,.3,1) var(--d), transform .9s cubic-bezier(.16,1,.3,1) var(--d); }
+  .js .reveal.seen .r { opacity: 1; transform: none; }
+
+  /* languages fill in, then the highlight hops around the way language detection picks one */
+  .js .langs li { opacity: 0; transform: translateY(10px); transition: opacity .5s ease var(--d), transform .7s cubic-bezier(.16,1,.3,1) var(--d), color .35s ease 0s; }
+  .js .seen .langs li { opacity: 1; transform: none; }
+  .langs li.hit { color: var(--ink); }
+
+  /* each shortcut's keys get pressed once as the list arrives */
+  .seen .key kbd { animation: press .5s ease var(--kd) both; }
+  @keyframes press { 40% { transform: translateY(2px); box-shadow: 0 0 0 var(--line); background: var(--raised); } }
+  .hero h1, .hero .lede, .hero .ctas, .hero .demo-col { animation: rise .9s cubic-bezier(.16,1,.3,1) both; }
+  .hero .lede { animation-delay: .08s; } .hero .ctas { animation-delay: .16s; } .hero .demo-col { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .caret { animation: none; }
+}
+
+@media (max-width: 960px) {
+  section { padding: 88px 0; }
+  .hero { padding: 40px 0 80px; }
+  .hero .wrap, .privacy .wrap, .style .wrap, .install .wrap { grid-template-columns: 1fr; gap: 48px; }
+  .pair { grid-template-columns: 1fr; gap: 24px; margin-top: 36px; }
+  .ribbon { height: 220px; margin-top: -24px; }
+  .motion .style { height: auto; padding: 88px 0; }
+  .motion .style > .wrap { position: static; min-height: 0; padding-block: 0; }
+  /* too tall to pin on a phone: show it finished (stylesheet !important beats the script's inline value) */
+  .motion .clean { height: auto; padding: 88px 0; --pin: 1 !important; }
+  .motion .clean > .wrap { position: static; min-height: 0; padding-block: 0; }
+  .motion .stack > section:last-child { border-radius: 28px 28px 0 0; }
+  .arrow { transform: rotate(90deg); }
+  .keygrid { grid-template-columns: 1fr; }
+  .nav-links { display: none; }
+  .gh { margin-left: auto; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 20px; }
+  .demo { height: 380px; }
+  .doc { padding: 26px 24px; font-size: 17px; }
+  .key { grid-template-columns: 1fr; gap: 10px; }
+  .nav .btn-sm { display: none; }
+  .ctas .btn { flex: 1 1 auto; justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="30" height="30">Ovoz</a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#privacy">Privacy</a>
+      <a href="#languages">Languages</a>
+      <a href="#keys">Shortcuts</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="gh" href="https://github.com/bahriddeen/ovoz" aria-label="Ovoz on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+    <a class="btn btn-red btn-sm" href="https://github.com/bahriddeen/ovoz/releases/latest/download/Ovoz.zip">Download for Mac</a>
+  </div>
+</header>
+
+<main>
+<section class="hero" data-scrub>
+  <div class="wrap">
+    <div>
+      <h1>Hold <kbd>fn</kbd><br>and speak.</h1>
+      <p class="lede">Ovoz types what you say into any Mac app. It works offline, costs nothing, and knows 73&nbsp;languages.</p>
+      <div class="ctas">
+        <a class="btn btn-red" href="https://github.com/bahriddeen/ovoz/releases/latest/download/Ovoz.zip"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Download for Mac</a>
+        <a class="btn btn-quiet" href="https://github.com/bahriddeen/ovoz">Source on GitHub</a>
+      </div>
+    </div>
+
+    <div class="demo-col">
+      <div class="demo" id="demo">
+        <div class="doc" id="doc" aria-live="polite"><span class="hintline">Hold the key below and Ovoz writes here.</span><span class="caret"></span></div>
+        <div class="stage" aria-hidden="true">
+          <div class="preview" id="preview"></div>
+          <div class="pill" id="pill">
+            <div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <span class="lang" id="lang"></span>
+            <div class="dots"><i></i><i></i><i></i></div>
+            <svg class="check" viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="try">
+        <button class="fnkey" id="fnkey" type="button" aria-describedby="tryhint">fn</button>
+        <span id="tryhint">Press and hold to try it. A recording plays; nothing listens.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="ribbon" id="ribbon" aria-hidden="true">
+  <svg viewBox="0 0 1440 300" preserveAspectRatio="xMidYMid slice">
+    <path id="rp-in" fill="none" d="M -300 70 C 160 20, 430 250, 720 150"/>
+    <path id="rp-out" class="band" d="M 720 150 C 960 60, 1180 250, 1760 100"/>
+    <text class="raw" dy="6"><textPath href="#rp-in" id="rt-in"></textPath></text>
+    <text class="out" dy="6"><textPath href="#rp-out" id="rt-out"></textPath></text>
+  </svg>
+  <div class="pill"><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+</div>
+
+<div class="stack">
+<section class="privacy reveal" id="privacy" data-scrub>
+  <div class="wrap">
+    <div>
+      <h2><span>Your</span> <span>voice</span> <span>never</span> <span>leaves</span> <span>your</span> <span>Mac.</span></h2>
+      <p class="lede">Speech recognition runs on the Mac's own chip. There is no account to make, no server on the other end, and no subscription. Once a language is downloaded, Ovoz works with Wi-Fi off.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>No account</dt><dd>Open it and start talking.</dd></div>
+      <div><dt>No internet</dt><dd>Only needed once, to download a language.</dd></div>
+      <div><dt>Open source</dt><dd>GPL-3.0. Every line is on GitHub.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="clean reveal" id="clean" data-scrub>
+  <div class="wrap">
+    <h2>Talk the way you talk.<br>It types the way you'd write.</h2>
+    <div class="pair">
+      <figure>
+        <figcaption>What you said</figcaption>
+        <p class="said"><s>Um,</s> the meeting moved to Thursday. <b>New line.</b> <s>Can you send the slides by noon?</s> <b>Scratch that.</b> Can you send the slides tonight?</p>
+      </figure>
+      <div class="arrow" aria-hidden="true"><svg viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></div>
+      <figure>
+        <figcaption>What Ovoz typed</figcaption>
+        <p class="typedout">The meeting moved to Thursday.<br>Can you send the slides tonight?</p>
+      </figure>
+    </div>
+    <ol class="steps" aria-label="What happens to your words, in order, all on your Mac">
+      <li>Voice commands</li>
+      <li>Filler words out</li>
+      <li>Optional polish</li>
+      <li>Your dictionary</li>
+      <li>Snippets</li>
+      <li>Style</li>
+      <li>Spacing and capitals to fit your cursor</li>
+    </ol>
+  </div>
+</section>
+
+</div>
+
+<section class="style reveal" id="style" data-scrub>
+  <div class="wrap">
+    <div>
+      <h2>Formal in Mail. Relaxed in Telegram.</h2>
+      <p class="lede">Ovoz checks which app you're in and writes to match. You set the style once for each kind of app.</p>
+      <ul>
+        <li><strong>Dictionary</strong>Names and terms it should always spell your way.</li>
+        <li><strong>Snippets</strong>Say a short phrase, get your address or a whole reply.</li>
+        <li><strong>History</strong>Everything you dictated, searchable, kept on your Mac.</li>
+      </ul>
+    </div>
+    <div class="styler" id="styler">
+      <div class="seg apps" role="tablist" aria-label="App you're dictating into">
+        <button type="button" role="tab" aria-selected="true">Mail</button><button type="button" role="tab" aria-selected="false">Slack</button><button type="button" role="tab" aria-selected="false">Telegram</button><i class="thumb"></i>
+      </div>
+      <p class="sample" aria-live="polite">Sounds good. See you at 5, and bring the slides.</p>
+      <div class="foot">
+        <div class="seg tones" aria-label="Style for this kind of app"><span class="on">Formal</span><span>Casual</span><span>Very casual</span><i class="thumb"></i></div>
+        <p class="note">Mail, Outlook, Spark, Airmail, Mimestream, Superhuman</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="reveal" id="languages">
+  <div class="wrap">
+    <h2>73 languages. It tells them apart.</h2>
+    <p class="lede">Add the languages you speak and Ovoz works out which one you're using each time you talk. No switching.</p>
+    <ul class="langs"><li lang="en" class="in">English</li><li lang="ru" class="in">Русский</li><li lang="uk" class="in">Українська</li><li lang="uz" class="in">O‘zbek</li><li lang="es">Español</li><li lang="it">Italiano</li><li lang="pt">Português</li><li lang="fr">Français</li><li lang="de">Deutsch</li><li lang="zh">中文</li><li lang="yue">粵語</li><li lang="ja">日本語</li><li lang="ko">한국어</li><li lang="ar">العربية</li><li lang="fa">فارسی</li><li lang="he">עברית</li><li lang="tr">Türkçe</li><li lang="az">Azərbaycan</li><li lang="kk">Қазақ</li><li lang="ky">Кыргыз</li><li lang="tg">Тоҷикӣ</li><li lang="tk">Türkmen</li><li lang="tt">Татар</li><li lang="ba">Башҡорт</li><li lang="mn">Монгол</li><li lang="be">Беларуская</li><li lang="hi">हिन्दी</li><li lang="mr">मराठी</li><li lang="ur">اردو</li><li lang="bn">বাংলা</li><li lang="pa">ਪੰਜਾਬੀ</li><li lang="gu">ગુજરાતી</li><li lang="si">සිංහල</li><li lang="or">ଓଡ଼ିଆ</li><li lang="as">অসমীয়া</li><li lang="ta">தமிழ்</li><li lang="te">తెలుగు</li><li lang="kn">ಕನ್ನಡ</li><li lang="ml">മലയാളം</li><li lang="th">ไทย</li><li lang="lo">ລາວ</li><li lang="vi">Tiếng Việt</li><li lang="id">Bahasa Indonesia</li><li lang="ms">Bahasa Melayu</li><li lang="km">ខ្មែរ</li><li lang="my">မြန်မာ</li><li lang="am">አማርኛ</li><li lang="pl">Polski</li><li lang="cs">Čeština</li><li lang="sk">Slovenčina</li><li lang="ro">Română</li><li lang="sq">Shqip</li><li lang="nl">Nederlands</li><li lang="af">Afrikaans</li><li lang="sv">Svenska</li><li lang="da">Dansk</li><li lang="no">Norsk</li><li lang="is">Íslenska</li><li lang="hu">Magyar</li><li lang="fi">Suomi</li><li lang="et">Eesti</li><li lang="lt">Lietuvių</li><li lang="lv">Latviešu</li><li lang="el">Ελληνικά</li><li lang="ka">ქართული</li><li lang="hy">Հայերեն</li><li lang="ku">Kurdî</li><li lang="sr">Српски</li><li lang="bg">Български</li><li lang="hr">Hrvatski</li><li lang="bs">Bosanski</li><li lang="sl">Slovenščina</li><li lang="mk">Македонски</li></ul>
+    <p class="legend"><span>English, Russian, Ukrainian and Uzbek</span> come with the app. The others download when you add them, about 35&nbsp;MB each.</p>
+  </div>
+</section>
+
+<div class="stack">
+<section class="keys reveal" id="keys">
+  <div class="wrap">
+    <h2>All of it from the keyboard.</h2>
+    <div class="keygrid">
+      <div class="key"><div class="caps">hold <kbd>fn</kbd></div><p><strong>Dictate.</strong> Let go and the text appears at your cursor.</p></div>
+      <div class="key"><div class="caps"><kbd>fn</kbd><kbd>fn</kbd></div><p><strong>Hands-free.</strong> Double-tap, talk as long as you like, press fn to finish.</p></div>
+      <div class="key"><div class="caps"><kbd>⌥</kbd><kbd>Space</kbd></div><p><strong>Start or stop</strong> without holding anything.</p></div>
+      <div class="key"><div class="caps"><kbd>esc</kbd></div><p><strong>Cancel.</strong> Nothing gets typed.</p></div>
+      <div class="key"><div class="caps"><kbd>⌃</kbd><kbd>⌘</kbd><kbd>V</kbd></div><p><strong>Paste again.</strong> Your last dictation, anywhere.</p></div>
+      <div class="key"><div class="caps">hold <kbd>⌃</kbd><kbd>fn</kbd></div><p><strong>Command Mode.</strong> Select text and say how to change it: "make this shorter".</p></div>
+    </div>
+    <p class="note">Every key can be changed in Settings. "New line", "new paragraph" and "scratch that" also work in Russian and Uzbek.</p>
+  </div>
+</section>
+
+<section class="install reveal" id="install" data-scrub>
+  <div class="wrap">
+    <div>
+      <h2>Up and running in a minute.</h2>
+      <p class="reqs">Needs a Mac with Apple Silicon and macOS 14 or later. Polish and Command Mode use Apple Intelligence on macOS 26.</p>
+      <div class="ctas">
+        <a class="btn btn-red" href="https://github.com/bahriddeen/ovoz/releases/latest/download/Ovoz.zip"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Download for Mac</a>
+      </div>
+    </div>
+    <ol>
+      <li><strong>Unzip and move Ovoz to Applications.</strong></li>
+      <li><strong>Right-click Ovoz and choose Open, then Open again.</strong> The app isn't notarized by Apple, so macOS asks the first time. If it says the app is damaged, run this once in Terminal:
+        <div class="cmd"><code id="cmd">xattr -dr com.apple.quarantine /Applications/Ovoz.app</code><button class="copy" type="button" data-copy="cmd">Copy</button></div>
+      </li>
+      <li><strong>Allow the microphone and Accessibility.</strong> If you dictate with fn, set System Settings, Keyboard, "Press Globe key to" to Do Nothing.</li>
+    </ol>
+  </div>
+</section>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="22" height="22">Ovoz</a>
+    <p>Speech recognition by <a href="https://github.com/dkaraush/tinyasr" style="text-decoration: underline">tinyasr</a> from Daniil Karaush. Ovoz is free software under GPL-3.0.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/bahriddeen/ovoz">GitHub</a>
+      <a href="https://github.com/bahriddeen/ovoz/releases">Releases</a>
+      <a href="https://github.com/bahriddeen/ovoz/issues">Report a bug</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!still) document.documentElement.classList.add("motion");
+const ms = (el, name, v) => el.style.setProperty(name, v + "ms");
+
+// each section's blocks rise in order, a beat apart
+document.querySelectorAll(".reveal").forEach(sec => {
+  sec.querySelectorAll(".wrap > :not(.steps), .facts > div, .key, .style li, .install ol > li").forEach((el, i) => { el.classList.add("r"); ms(el, "--d", i * 90); });
+});
+document.querySelectorAll(".langs li").forEach((el, i) => ms(el, "--d", 300 + i * 14));
+document.querySelectorAll(".key kbd").forEach((el, i) => ms(el, "--kd", 700 + i * 120));
+const out = document.querySelector(".typedout");
+if (!still) out.innerHTML = out.innerHTML.split("<br>").map(line => [...line].map(c => `<span>${c}</span>`).join("")).join("<br>");
+out.querySelectorAll("span").forEach((el, i) => el.style.setProperty("--c", i));
+document.querySelectorAll(".privacy h2 span, .steps li").forEach(el => el.style.setProperty("--i", [...el.parentNode.children].indexOf(el)));
+
+// Scroll progress, written to CSS variables once per frame; the stylesheet decides what moves.
+//   --enter  0 as a section's top peeks in at the bottom of the window, 1 when it reaches the top
+//   --leave  0 to 1 as it scrolls away
+//   --pin    0 to 1 while a tall section is held in place
+//   --cover  on the first section of a .stack: how far the next one has slid over it
+if (!still) {
+  const scrubs = [...document.querySelectorAll("[data-scrub]")];
+  const clamp = v => Math.min(1, Math.max(0, v)).toFixed(4);
+  let queued = false;
+  const frame = () => {
+    queued = false;
+    const h = innerHeight;
+    for (const el of scrubs) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < -h || r.top > 2 * h) continue;
+      el.style.setProperty("--enter", clamp(1 - r.top / h));
+      el.style.setProperty("--leave", clamp(-r.top / r.height));
+      const pin = clamp(-r.top / Math.max(1, r.height - h));
+      el.style.setProperty("--pin", pin);
+      el.onpin?.(+pin);
+      if (el.matches(".stack > :last-child")) el.previousElementSibling.style.setProperty("--cover", clamp(1 - r.top / h));
+    }
+  };
+  // a covered section sticks once its bottom reaches the bottom of the window, so none of it is hidden early
+  const fit = () => { document.querySelectorAll(".stack > :first-child").forEach(el => el.style.top = Math.min(0, innerHeight - el.offsetHeight) + "px"); frame(); };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(frame); } }, { passive: true });
+  addEventListener("resize", fit);
+  addEventListener("load", fit);
+  fit();
+}
+
+// Style demo: the app's own example sentence (TextPipeline.swift) rewritten for each kind of app.
+(() => {
+  const sec = document.getElementById("style"), box = document.getElementById("styler");
+  const apps = [...box.querySelectorAll(".apps button")], tones = [...box.querySelectorAll(".tones span")];
+  const sample = box.querySelector(".sample"), note = box.querySelector(".note");
+  const steps = [
+    { tone: 0, note: "Mail, Outlook, Spark, Airmail, Mimestream, Superhuman" },
+    { tone: 1, note: "Slack, Teams, Zoom, Google Chat, Lark" },
+    { tone: 2, note: "Messages, WhatsApp, Telegram, Signal, Discord, Instagram" },
+  ];
+  // [formal, casual, very casual] for the characters that change
+  const parts = [["S", "S", "s"], "ounds good", [".", ".", ""], " ", ["S", "S", "s"], "ee you at 5, and bring the slides", [".", "", ""]];
+  const glyphs = [];
+  sample.replaceChildren(...parts.map(p => {
+    const el = document.createElement("span");
+    if (typeof p === "string") el.textContent = p; else { el.className = "g"; el.textContent = p[0]; glyphs.push([el, p]); }
+    return el;
+  }), Object.assign(document.createElement("span"), { className: "caret" }));
+
+  const slide = (list, i) => { const t = list[0].parentNode.querySelector(".thumb"); t.style.setProperty("--x", list[i].offsetLeft - 4 + "px"); t.style.setProperty("--w", list[i].offsetWidth + "px"); };
+  let cur = 0;
+  function show(i, force) {
+    if (i === cur && !force) return;
+    cur = i;
+    const { tone } = steps[i];
+    apps.forEach((b, j) => b.setAttribute("aria-selected", j === i));
+    tones.forEach((t, j) => t.classList.toggle("on", j === tone));
+    slide(apps, i); slide(tones, tone);
+    for (const [el, p] of glyphs) {
+      const v = p[tone];
+      if (!v) { el.classList.add("gone"); continue; }
+      el.classList.remove("gone");
+      if (el.textContent !== v) { el.textContent = v; el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip"); }
+    }
+    note.style.opacity = 0;
+    setTimeout(() => { note.textContent = steps[i].note; note.style.opacity = 1; }, 200);
+  }
+  show(0, true);
+  addEventListener("resize", () => { slide(apps, cur); slide(tones, steps[cur].tone); });
+  document.fonts?.ready.then(() => show(cur, true));
+
+  // wide screens: scrolling through the held section picks the app; elsewhere it cycles on its own while visible
+  const pinned = () => !still && matchMedia("(min-width: 961px)").matches;
+  sec.onpin = p => { if (pinned()) show(Math.min(2, Math.floor(p * 3))); };
+  let auto = !still, timer = 0;
+  apps.forEach((b, i) => b.addEventListener("click", () => {
+    auto = false; clearInterval(timer);
+    if (pinned()) scrollTo({ top: sec.getBoundingClientRect().top + scrollY + (i + .5) / 3 * (sec.offsetHeight - innerHeight), behavior: "smooth" });
+    else show(i);
+  }));
+  new IntersectionObserver(([e]) => {
+    clearInterval(timer);
+    if (e.isIntersecting && auto && !pinned()) timer = setInterval(() => show((cur + 1) % 3), 2400);
+  }, { threshold: .4 }).observe(box);
+})();
+
+// The ribbon: loose speech drifts into the pill and leaves it as typed text, faster while you scroll.
+(() => {
+  const said = "um so the launch moved to Thursday   uh can you send the deck tonight   ertaga, um, soat uchda uchrashamiz   э-э отправлю отчёт вечером   ";
+  const typed = "The launch moved to Thursday.     Can you send the deck tonight?     Ertaga soat uchda uchrashamiz.     Отправлю отчёт вечером.     ";
+  const tin = document.getElementById("rt-in"), tout = document.getElementById("rt-out");
+  tin.textContent = said.repeat(4); tout.textContent = typed.repeat(4);
+  const uin = tin.getComputedTextLength() / 4, uout = tout.getComputedTextLength() / 4;
+  const bars = [...document.querySelectorAll(".ribbon .wave i")];
+  // each repeat is one unit long, so wrapping the offset by a unit is seamless
+  const place = d => { tin.setAttribute("startOffset", (d % uin) - uin); tout.setAttribute("startOffset", (d % uout) - uout); };
+  if (still) { place(uin * .5); return; }
+  let on = false, last = 0, d = 0, y = scrollY, lastWave = 0;
+  const tick = t => {
+    if (!on) return;
+    const dt = Math.min(50, t - (last || t)); last = t;
+    d += dt * .05 + Math.abs(scrollY - y) * .6; y = scrollY;
+    place(d);
+    if (t - lastWave > 90) {
+      lastWave = t;
+      bars.forEach((b, i) => { const f = Math.abs(i - 5) / 5.5; b.style.height = Math.max(3, (.35 + Math.random() * .65) * 22 * (1 - f * .45)) + "px"; b.style.opacity = 1 - f * .5; });
+    }
+    requestAnimationFrame(tick);
+  };
+  new IntersectionObserver(([e]) => { on = e.isIntersecting; if (on) { last = 0; y = scrollY; requestAnimationFrame(tick); } }).observe(document.getElementById("ribbon"));
+})();
+
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("seen"); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+// while the language list is on screen, the highlight moves the way language detection settles on one
+if (!still) {
+  const names = [...document.querySelectorAll(".langs li:not(.in)")];
+  let hop = 0, last;
+  new IntersectionObserver(([e]) => {
+    clearInterval(hop);
+    if (e.isIntersecting) hop = setInterval(() => { last?.classList.remove("hit"); last = names[Math.random() * names.length | 0]; last.classList.add("hit"); }, 700);
+  }).observe(document.querySelector(".langs"));
+}
+
+document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = "Copied"; }
+  catch { b.textContent = "Select and copy"; }
+  setTimeout(() => b.textContent = "Copy", 1600);
+}));
+
+// The demo replays Ovoz's own pill (sizes and colours from Pill.swift). Phrases are scripted: the page never uses the mic.
+(() => {
+  const phrases = [
+    ["English", "Running ten minutes late, start without me."],
+    ["O‘zbek", "Ertaga soat uchda uchrashamiz, slaydlarni olib keling."],
+    ["Русский", "Отправлю отчёт сегодня до конца дня."],
+  ];
+  const $ = id => document.getElementById(id);
+  const doc = $("doc"), pill = $("pill"), preview = $("preview"), lang = $("lang"), key = $("fnkey");
+  const bars = [...$("wave").children];
+  let n = 0, words = [], said = 0, timer = 0, wave = 0, levels = Array(6).fill(0), holding = false, busy = false;
+
+  function setPill(phase) { pill.className = "pill " + phase; }
+  function drawWave() {
+    const t = performance.now() / 1000;
+    const v = Math.max(.1, Math.min(1, .6 + .35 * Math.sin(t * 9) * Math.sin(t * 2.3) + (Math.random() - .5) * .6));
+    levels.push(v); levels.shift();
+    const row = levels.concat(levels.slice(0, -1).reverse());   // newest in the centre, older fanning out
+    row.forEach((l, i) => {
+      const f = Math.abs(i - (row.length - 1) / 2) / (row.length / 2);
+      bars[i].style.height = Math.max(3, l * 20 * (1 - f * .35)) + "px";
+      bars[i].style.opacity = 1 - f * .55;
+    });
+  }
+  function down() {
+    if (holding || busy) return;
+    holding = true; key.classList.add("down");
+    const [name, text] = phrases[n++ % phrases.length];
+    words = text.split(" "); said = 0; lang.textContent = name;
+    setPill("listening");
+    wave = setInterval(drawWave, 90);
+    const step = () => { said++; preview.textContent = words.slice(0, said).join(" "); preview.classList.add("on"); if (said < words.length) timer = setTimeout(step, 230 + Math.random() * 120); };
+    timer = setTimeout(step, 350);
+  }
+  function up() {
+    if (!holding) return;
+    holding = false; key.classList.remove("down");
+    clearTimeout(timer); clearInterval(wave); preview.classList.remove("on");
+    const text = words.slice(0, said).join(" ");
+    if (!text) { setPill(""); return; }
+    busy = true; setPill("working");
+    setTimeout(() => {
+      const hint = doc.querySelector(".hintline"); if (hint) hint.remove();
+      const span = document.createElement("span");
+      span.className = "typed";
+      span.textContent = (doc.querySelector(".typed") ? "\n\n" : "") + text;
+      doc.insertBefore(span, doc.querySelector(".caret"));
+      const all = doc.querySelectorAll(".typed");
+      if (all.length > 3) { all[0].remove(); all[1].textContent = all[1].textContent.trimStart(); }
+      setPill("done");
+      setTimeout(() => { setPill(""); busy = false; }, 900);
+    }, 520);
+  }
+
+  // While the demo is on screen and nobody has pressed the key, it keeps dictating, one language after another.
+  let auto = !still, visible = false, loop = 0;
+  function run() {
+    if (!auto || !visible) { loop = 0; return; }
+    down();
+    setTimeout(() => { if (auto) up(); }, 3200);
+    loop = setTimeout(run, 6200);
+  }
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (visible && auto && !loop) loop = setTimeout(run, 600);
+  }, { threshold: .5 }).observe($("demo"));
+  const mine = () => { auto = false; clearTimeout(loop); };   // the visitor takes over
+
+  key.addEventListener("pointerdown", e => { e.preventDefault(); mine(); key.setPointerCapture(e.pointerId); down(); });
+  key.addEventListener("pointerup", up);
+  key.addEventListener("pointercancel", up);
+  key.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); mine(); down(); } });
+  key.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") up(); });
+  // Some browsers report the Mac's real fn key
+  addEventListener("keydown", e => { if (e.key === "Fn" && !e.repeat) { mine(); down(); } });
+  addEventListener("keyup", e => { if (e.key === "Fn") up(); });
+  addEventListener("blur", up);
+})();
+</script>
+</body>
+</html>
