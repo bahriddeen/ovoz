@@ -68,14 +68,29 @@ struct HubView: View {
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
         } detail: {
-            switch nav.page ?? .home {
+            Group {
+                switch nav.page ?? .home {
             case .home: HomePage(c: c, settings: settings, library: library)
             case .dictionary: DictionaryPage(library: library)
             case .snippets: SnippetsPage(library: library)
             case .style: StylePage(settings: settings)
             case .notes: NotesPage(library: library, settings: settings)
             case .languages: LanguagesPage(c: c, settings: settings, downloader: downloader)
-            case .settings: SettingsPage(c: c, settings: settings)
+                case .settings: SettingsPage(c: c, settings: settings)
+                }
+            }
+            // on every page, so the toolbar keeps one height and pages don't jump when you switch
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Menu {
+                        ForEach(settings.languages, id: \.self) { Text(Catalog.language($0)?.native ?? $0) }
+                        Divider()
+                        Button("Edit Languages…") { nav.page = .languages }
+                    } label: {
+                        Label("Languages", systemImage: "globe")
+                    }
+                    .help("Listening for " + settings.languages.compactMap { Catalog.language($0)?.name }.joined(separator: ", "))
+                }
             }
         }
     }
