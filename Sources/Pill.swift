@@ -25,7 +25,7 @@ final class PillModel: ObservableObject {
 /// The pill is always dark, like a HUD, so it reads on any wallpaper or app.
 private let pillFill = Color(white: 0.07).opacity(0.92)
 private let pillLine = Color.white.opacity(0.14)
-private let glazeLight = Theme.glaze
+private let glazeLight = Color.white   // the pill stays black and white; the icon carries the colour
 
 struct PillView: View {
     @ObservedObject var m: PillModel

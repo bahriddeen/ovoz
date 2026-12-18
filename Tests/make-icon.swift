@@ -1,110 +1,118 @@
 import AppKit
-// Ovoz icon concepts, drawn on Apple's macOS icon grid (824 pt body in a 1024 canvas).
+// Ovoz icon, drawn on Apple's macOS icon grid (824 pt body in a 1024 canvas).
+//   swift Tests/make-icon.swift sheet <out.png>          all concepts, large and at Dock/Finder sizes
+//   swift Tests/make-icon.swift icon <dir.iconset> <id>  one concept as an iconset (then: iconutil -c icns)
+
 func rgb(_ h: UInt32, _ a: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat(h >> 16 & 255) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: a)
 }
 func squircle(_ r: NSRect) -> NSBezierPath { NSBezierPath(roundedRect: r, xRadius: r.width * 0.225, yRadius: r.width * 0.225) }
+func bar(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat, _ w: CGFloat) -> NSBezierPath {
+    NSBezierPath(roundedRect: NSRect(x: x - w / 2, y: y0, width: w, height: y1 - y0), xRadius: w / 2, yRadius: w / 2)
+}
 
-func draw(_ concept: String, px: Int) -> NSBitmapImageRep {
+struct Concept { let id: String; let ground: UInt32; let ink: UInt32; let mark: String; var bars = 7 }
+let concepts = [
+    Concept(id: "red7", ground: 0xA3241B, ink: 0xFBF4EC, mark: "ring"),
+    Concept(id: "red5", ground: 0xA3241B, ink: 0xFBF4EC, mark: "ring", bars: 5),
+    Concept(id: "green7", ground: 0x0E5A4C, ink: 0xF3EFE4, mark: "ring"),
+    Concept(id: "ink7", ground: 0x15171C, ink: 0xF4F1EA, mark: "ring"),
+    Concept(id: "apricot7", ground: 0xE9A93F, ink: 0x2A1A0E, mark: "ring"),
+    Concept(id: "white7", ground: 0xF7F6F3, ink: 0xA3241B, mark: "ring"),
+]
+
+func draw(_ k: Concept, px: Int) -> NSBitmapImageRep {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     let ctx = NSGraphicsContext(bitmapImageRep: rep)!
     NSGraphicsContext.current = ctx
-    let k = CGFloat(px) / 1024
-    let cg = ctx.cgContext
-    cg.scaleBy(x: k, y: k)
+    ctx.cgContext.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
     let body = NSRect(x: 100, y: 100, width: 824, height: 824)
     let path = squircle(body)
-    // soft drop shadow like system icons
     NSGraphicsContext.saveGraphicsState()
-    let sh = NSShadow(); sh.shadowColor = rgb(0x0A1540, 0.35); sh.shadowBlurRadius = 28; sh.shadowOffset = NSSize(width: 0, height: -12); sh.set()
-    rgb(0x2140A8).setFill(); path.fill()
+    let sh = NSShadow(); sh.shadowColor = rgb(0x000000, 0.28); sh.shadowBlurRadius = 24; sh.shadowOffset = NSSize(width: 0, height: -10); sh.set()
+    rgb(k.ground).setFill(); path.fill()
     NSGraphicsContext.restoreGraphicsState()
-
     path.addClip()
+    // the faintest top light, so the tile isn't dead flat next to system icons
+    NSGradient(colors: [rgb(0xFFFFFF, 0.07), rgb(0xFFFFFF, 0)])!.draw(in: NSRect(x: 100, y: 512, width: 824, height: 412), angle: -90)
+    rgb(k.ink).setFill(); rgb(k.ink).setStroke()
     let c = NSPoint(x: 512, y: 512)
-    switch concept {
-    case "A", "B", "D", "E":
-        // lapis glaze: deeper at the bottom, a lighter sheen at the top
-        NSGradient(colors: [rgb(0x3A63D8), rgb(0x2140A8), rgb(0x14286E)], atLocations: [0, 0.55, 1], colorSpace: .sRGB)!
-            .draw(in: body, angle: -90)
-        NSGradient(colors: [rgb(0xFFFFFF, 0.18), rgb(0xFFFFFF, 0)])!.draw(in: NSRect(x: 100, y: 560, width: 824, height: 364), angle: -90)
-        if concept == "D" || concept == "E" {
-            // the O of Ovoz as a speech bubble, nudged up-right so the tail doesn't pull it off centre
-            let ink = rgb(0xF7F9FC)
-            let o = NSPoint(x: c.x + 18, y: c.y + 18)
-            let ring = NSBezierPath(ovalIn: NSRect(x: o.x - 226, y: o.y - 226, width: 452, height: 452))
-            ring.lineWidth = 92
-            ink.setStroke(); ring.stroke()
-            // tail: a soft wedge leaving the ring at about 7:30
-            let tail = NSBezierPath()
-            tail.move(to: NSPoint(x: o.x - 236, y: o.y - 92))
-            tail.curve(to: NSPoint(x: o.x - 268, y: o.y - 262), controlPoint1: NSPoint(x: o.x - 246, y: o.y - 160), controlPoint2: NSPoint(x: o.x - 262, y: o.y - 220))
-            tail.curve(to: NSPoint(x: o.x - 92, y: o.y - 236), controlPoint1: NSPoint(x: o.x - 220, y: o.y - 262), controlPoint2: NSPoint(x: o.x - 160, y: o.y - 246))
-            tail.close(); ink.setFill(); tail.fill()
-            if concept == "E" {
-                rgb(0x3ED3DA).setFill()
-                for (dx, h) in [(-72.0, 92.0), (0.0, 168.0), (72.0, 124.0)] {
-                    NSBezierPath(roundedRect: NSRect(x: o.x + dx - 21, y: o.y - h / 2, width: 42, height: h), xRadius: 21, yRadius: 21).fill()
-                }
-            }
-        } else if concept == "A" {
-            // a bold O (Ovoz) with the voice in it: a glaze-turquoise core
-            let ring = NSBezierPath(ovalIn: NSRect(x: c.x - 250, y: c.y - 250, width: 500, height: 500))
-            ring.lineWidth = 104
-            rgb(0xF6F8FB).setStroke(); ring.stroke()
-            rgb(0x29C4CF).setFill()
-            NSBezierPath(ovalIn: NSRect(x: c.x - 74, y: c.y - 74, width: 148, height: 148)).fill()
-        } else {
-            // an O that opens to the right into two arcs of sound
-            rgb(0xF6F8FB).setStroke()
-            let o = NSBezierPath(); o.appendArc(withCenter: NSPoint(x: 452, y: 512), radius: 190, startAngle: 42, endAngle: 318)
-            o.lineWidth = 92; o.lineCapStyle = .round; o.stroke()
-            for (r, a) in [(300.0, 30.0), (400.0, 24.0)] {
-                let arc = NSBezierPath(); arc.appendArc(withCenter: NSPoint(x: 452, y: 512), radius: r, startAngle: -a, endAngle: a)
-                arc.lineWidth = 58; arc.lineCapStyle = .round
-                (r < 350 ? rgb(0x29C4CF) : rgb(0xF6F8FB, 0.55)).setStroke(); arc.stroke()
+
+    switch k.mark {
+    case "ring":
+        // the O of Ovoz built from a voice: vertical bars that trace a ring
+        let n = k.bars, R: CGFloat = 272, r: CGFloat = n == 5 ? 140 : 128
+        let pitch = 2 * R / CGFloat(n), w = pitch * 0.6
+        for i in 0..<n {
+            let dx = -R + pitch * (CGFloat(i) + 0.5)
+            let H = sqrt(max(0, R * R - dx * dx))
+            let h = abs(dx) < r ? sqrt(r * r - dx * dx) : 0
+            if h > 0 {
+                bar(c.x + dx, c.y + h, c.y + H, w).fill()
+                bar(c.x + dx, c.y - H, c.y - h, w).fill()
+            } else {
+                bar(c.x + dx, c.y - H, c.y + H, w).fill()
             }
         }
+    case "pill":
+        // the thing you see while dictating: a dark capsule with a voice in it
+        let cap = NSRect(x: c.x - 300, y: c.y - 118, width: 600, height: 236)
+        NSBezierPath(roundedRect: cap, xRadius: 118, yRadius: 118).fill()
+        rgb(0xFFFFFF).setFill()
+        for (i, h) in [70.0, 128, 176, 112, 150, 84, 50].enumerated() {
+            bar(c.x + CGFloat(i - 3) * 62, c.y - h / 2, c.y + h / 2, 30).fill()
+        }
     default:
-        // C: porcelain tile with a lapis O and turquoise core (Rishtan glaze on white)
-        NSGradient(colors: [rgb(0xFFFFFF), rgb(0xE9EDF5)])!.draw(in: body, angle: -90)
-        let ring = NSBezierPath(ovalIn: NSRect(x: c.x - 250, y: c.y - 250, width: 500, height: 500))
-        ring.lineWidth = 104
-        rgb(0x2140A8).setStroke(); ring.stroke()
-        rgb(0x19A3B1).setFill()
-        NSBezierPath(ovalIn: NSRect(x: c.x - 74, y: c.y - 74, width: 148, height: 148)).fill()
+        // a spoken line that turns into a written o
+        let p = NSBezierPath()
+        p.move(to: NSPoint(x: 210, y: 470))
+        p.curve(to: NSPoint(x: 360, y: 500), controlPoint1: NSPoint(x: 260, y: 470), controlPoint2: NSPoint(x: 310, y: 560))
+        p.curve(to: NSPoint(x: 512, y: 380), controlPoint1: NSPoint(x: 400, y: 450), controlPoint2: NSPoint(x: 430, y: 380))
+        p.curve(to: NSPoint(x: 660, y: 520), controlPoint1: NSPoint(x: 600, y: 380), controlPoint2: NSPoint(x: 660, y: 440))
+        p.curve(to: NSPoint(x: 512, y: 660), controlPoint1: NSPoint(x: 660, y: 600), controlPoint2: NSPoint(x: 600, y: 660))
+        p.curve(to: NSPoint(x: 400, y: 540), controlPoint1: NSPoint(x: 440, y: 660), controlPoint2: NSPoint(x: 400, y: 610))
+        p.curve(to: NSPoint(x: 600, y: 420), controlPoint1: NSPoint(x: 400, y: 450), controlPoint2: NSPoint(x: 520, y: 420))
+        p.curve(to: NSPoint(x: 814, y: 470), controlPoint1: NSPoint(x: 700, y: 420), controlPoint2: NSPoint(x: 760, y: 470))
+        p.lineWidth = 58; p.lineCapStyle = .round; p.lineJoinStyle = .round
+        p.stroke()
     }
-    // hairline inner edge, like glazed ceramic
-    rgb(0xFFFFFF, 0.22).setStroke()
-    let edge = squircle(body.insetBy(dx: 2, dy: 2)); edge.lineWidth = 4; edge.stroke()
     NSGraphicsContext.restoreGraphicsState()
     return rep
 }
 
-let out = CommandLine.arguments[1]
-if CommandLine.arguments.count > 2 {
-    // final: full iconset for one concept
-    let concept = CommandLine.arguments[2]
-    for (px, name) in [(16,"16x16"),(32,"16x16@2x"),(32,"32x32"),(64,"32x32@2x"),(128,"128x128"),(256,"128x128@2x"),(256,"256x256"),(512,"256x256@2x"),(512,"512x512"),(1024,"512x512@2x")] {
-        try! draw(concept, px: px).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/icon_\(name).png"))
+func png(_ rep: NSBitmapImageRep, _ path: String) { try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path)) }
+
+let args = CommandLine.arguments
+if args[1] == "sheet" {
+    // each concept large, then at 128, 64 and 32 px on light and dark grounds
+    let cell = 300, W = cell * concepts.count, Hh = 300 + 200
+    let sheet = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: Hh, bitsPerSample: 8, samplesPerPixel: 4,
+                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sheet)
+    rgb(0xECECEC).setFill(); NSRect(x: 0, y: 100, width: W, height: Hh).fill()
+    rgb(0x1E1E1E).setFill(); NSRect(x: 0, y: 0, width: W, height: 100).fill()
+    for (i, k) in concepts.enumerated() {
+        let x = CGFloat(i * cell)
+        NSImage(size: NSSize(width: 280, height: 280), flipped: false) { _ in draw(k, px: 560).draw(in: NSRect(x: 0, y: 0, width: 280, height: 280)); return true }
+            .draw(in: NSRect(x: x + 10, y: 200, width: 280, height: 280))
+        for (j, s) in [64, 32].enumerated() {
+            let img = NSImage(size: NSSize(width: s, height: s)); img.addRepresentation(draw(k, px: s * 2))
+            img.draw(in: NSRect(x: x + 40 + CGFloat(j) * 100, y: 120, width: CGFloat(s), height: CGFloat(s)))
+            img.draw(in: NSRect(x: x + 40 + CGFloat(j) * 100, y: 20, width: CGFloat(s), height: CGFloat(s)))
+        }
+        NSAttributedString(string: k.id, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: NSColor.black])
+            .draw(at: NSPoint(x: x + 14, y: 470))
     }
+    NSGraphicsContext.restoreGraphicsState()
+    png(sheet, args[2])
 } else {
-    // contact sheet: each concept large and at Dock-small size
-    let sheet = NSImage(size: NSSize(width: 1500, height: 620))
-    sheet.lockFocus()
-    rgb(0xDDE2EA).setFill(); NSRect(x: 0, y: 0, width: 1500, height: 620).fill()
-    for (i, cpt) in ["E", "E", "E"].enumerated() {
-        let big = NSImage(size: NSSize(width: 440, height: 440)); big.addRepresentation(draw(cpt, px: 440))
-        big.draw(in: NSRect(x: 30 + i * 490, y: 150, width: 440, height: 440))
-        let small = NSImage(size: NSSize(width: 64, height: 64)); small.addRepresentation(draw(cpt, px: 128))
-        small.draw(in: NSRect(x: 30 + i * 490 + 188, y: 50, width: 64, height: 64))
-        let s2 = NSImage(size: NSSize(width: 32, height: 32)); s2.addRepresentation(draw(cpt, px: 64))
-        s2.draw(in: NSRect(x: 30 + i * 490 + 270, y: 66, width: 32, height: 32))
-        (cpt as NSString).draw(at: NSPoint(x: 30 + i * 490, y: 60), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 28)])
+    let dir = args[2], k = concepts.first { $0.id == args[3] }!
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    for s in [16, 32, 128, 256, 512] {
+        png(draw(k, px: s), "\(dir)/icon_\(s)x\(s).png")
+        png(draw(k, px: s * 2), "\(dir)/icon_\(s)x\(s)@2x.png")
     }
-    sheet.unlockFocus()
-    let rep = NSBitmapImageRep(data: sheet.tiffRepresentation!)!
-    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out + "/sheet.png"))
 }

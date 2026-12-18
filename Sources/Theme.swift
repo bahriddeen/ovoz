@@ -2,9 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Ovoz uses the Mac's own colours and type so it sits next to Finder and Settings without looking pasted on.
-/// The one colour of its own is glaze, the turquoise of the icon, kept for "listening" and "done".
+/// Its one colour of its own is the pomegranate red of the icon.
 enum Theme {
-    static let glaze = Color(red: 0.25, green: 0.83, blue: 0.86)
     static let ink = Color(nsColor: .labelColor)
     static let muted = Color(nsColor: .secondaryLabelColor)
     static let faint = Color(nsColor: .tertiaryLabelColor)
@@ -42,20 +41,20 @@ struct Keycap: View {
 
 /// The Ovoz mark (speech-bubble O with a voice inside), drawn for the menu bar as a template image.
 enum Mark {
+    /// The icon's O of voice bars, with fewer bars to stay crisp at 18 pt. While dictating the hole closes:
+    /// every bar runs full height, so the mark visibly "speaks".
     static func menuBar(active: Bool) -> NSImage {
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            let o = NSPoint(x: 9.6, y: 9.4)
-            let ring = NSBezierPath(ovalIn: NSRect(x: o.x - 6.4, y: o.y - 6.4, width: 12.8, height: 12.8))
-            ring.lineWidth = 1.9
-            NSColor.black.setStroke(); ring.stroke()
-            let tail = NSBezierPath()
-            tail.move(to: NSPoint(x: o.x - 6.7, y: o.y - 2.4))
-            tail.line(to: NSPoint(x: o.x - 7.6, y: o.y - 7.6))
-            tail.line(to: NSPoint(x: o.x - 2.4, y: o.y - 6.7))
-            tail.close(); NSColor.black.setFill(); tail.fill()
-            let bars: [(CGFloat, CGFloat)] = active ? [(-2.4, 3.6), (0, 6.4), (2.4, 4.6)] : [(-2.4, 2.6), (0, 4.6), (2.4, 3.2)]
-            for (dx, h) in bars {
-                NSBezierPath(roundedRect: NSRect(x: o.x + dx - 0.75, y: o.y - h / 2, width: 1.5, height: h), xRadius: 0.75, yRadius: 0.75).fill()
+            let c = NSPoint(x: 9, y: 9), R: CGFloat = 7.5, r: CGFloat = 3.4, n = 5
+            let pitch = 2 * R / CGFloat(n), w: CGFloat = 1.8
+            NSColor.black.setFill()
+            for i in 0..<n {
+                let dx = -R + pitch * (CGFloat(i) + 0.5)
+                let H = (R * R - dx * dx).squareRoot()
+                let h = !active && abs(dx) < r ? (r * r - dx * dx).squareRoot() : 0
+                for (y0, y1) in h > 0 ? [(c.y + h, c.y + H), (c.y - H, c.y - h)] : [(c.y - H, c.y + H)] {
+                    NSBezierPath(roundedRect: NSRect(x: c.x + dx - w / 2, y: y0, width: w, height: y1 - y0), xRadius: w / 2, yRadius: w / 2).fill()
+                }
             }
             return true
         }
