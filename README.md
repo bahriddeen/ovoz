@@ -6,7 +6,15 @@ Dictation for the Mac that runs entirely on your computer. Hold a key, speak, an
 
 Speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) by Daniil Karaush. Ovoz is GPL-3.0, like tinyasr.
 
-## Install
+## Install or update
+
+Paste this into Terminal. It installs the latest Ovoz, or updates the one you have and keeps your history and settings:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/bahriddeen/ovoz/main/install.sh | sh
+```
+
+Or install it by hand:
 
 1. Download `Ovoz.zip` from [Releases](../../releases), unzip it, and move **Ovoz** to Applications.
 2. The app isn't notarized by Apple, so the first time you open it, right-click **Ovoz** and choose **Open**, then **Open** again. If macOS says the app is damaged, run this once:
