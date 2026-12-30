@@ -12,6 +12,7 @@ final class PillModel: ObservableObject {
     @Published var key = TalkKey.fn
     @Published var began = Date()
     @Published var showIdle = true
+    @Published var over = false             // the mouse is on the idle pill
     var onTap: (() -> Void)?                // idle pill clicked: start hands-free
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
@@ -27,10 +28,28 @@ private func width(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGF
     return ceil((s as NSString).size(withAttributes: [.font: f]).width)
 }
 
+extension PillModel {
+    fileprivate var hint: String { L("bosib turib gapiring", "удерживайте и говорите", "hold and speak") }
+
+    var shape: (width: CGFloat, height: CGFloat, tint: Color, strength: Double) {
+        switch phase {
+        case .idle:
+            return over ? (width(key.short, 12, .semibold) + width(hint, 13, .medium) + 58, 34, Ink.dark, 0.95) : (44, 8, Ink.dark, 0.4)
+        case let .listening(handsFree, command):
+            let label = language.isEmpty ? 0 : width(languageName, 12, .medium) + 11
+            return (Wave.size + 36 + label + (command ? 22 : 0) + (handsFree ? 94 : 0), 40, command ? Ink.saffron : Ink.red, 1)
+        case .working: return (72, 32, Ink.red, 1)
+        case .done(let t): return (t.isEmpty ? 44 : min(460, width(t, 13, .semibold) + 58), 34, Ink.red, 1)
+        case .message(let t): return (min(520, width(t, 13, .medium) + 40), 36, Ink.dark, 0.95)
+        }
+    }
+
+    fileprivate var languageName: String { Catalog.language(language)?.native ?? language }
+}
+
 struct PillView: View {
     @ObservedObject var m: PillModel
     let voice: Voice
-    @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -42,11 +61,11 @@ struct PillView: View {
             }
             if m.phase != .idle || m.showIdle { capsule.transition(.scale(scale: 0.5, anchor: .bottom).combined(with: .opacity)) }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, PillWindow.bottom)
         .frame(width: PillWindow.size.width, height: PillWindow.size.height, alignment: .bottom)
         .animation(still ? .easeOut(duration: 0.12) : .spring(response: 0.34, dampingFraction: 0.78), value: m.phase)
         .animation(still ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: m.preview)
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: over)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: m.over)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: m.language)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: m.showIdle)
     }
@@ -55,41 +74,23 @@ struct PillView: View {
 
     /// One capsule for every state, so it grows and shrinks instead of being swapped.
     private var capsule: some View {
-        let s = shape
+        let s = m.shape
         return ZStack { face.transition(.opacity) }
             .frame(width: s.width, height: s.height)
             .clipShape(Capsule())
             .modifier(Surface(shape: Capsule(), tint: s.tint, strength: s.strength))
             .contentShape(Capsule())
-            .onHover { over = $0 && m.phase == .idle }
-            .onTapGesture { if m.phase == .idle { over = false; m.onTap?() } }
+            .onTapGesture { if m.phase == .idle { m.onTap?() } }
             .accessibilityElement(children: .contain).accessibilityLabel("Ovoz")
     }
-
-    private var hint: String { L("bosib turib gapiring", "удерживайте и говорите", "hold and speak") }
-
-    private var shape: (width: CGFloat, height: CGFloat, tint: Color, strength: Double) {
-        switch m.phase {
-        case .idle:
-            return over ? (width(m.key.short, 12, .semibold) + width(hint, 13, .medium) + 58, 34, Ink.dark, 0.95) : (44, 8, Ink.dark, 0.4)
-        case let .listening(handsFree, command):
-            let label = m.language.isEmpty ? 0 : width(languageName, 12, .medium) + 11
-            return (Wave.size + 36 + label + (command ? 22 : 0) + (handsFree ? 94 : 0), 40, command ? Ink.saffron : Ink.red, 1)
-        case .working: return (72, 32, Ink.red, 1)
-        case .done(let t): return (t.isEmpty ? 44 : min(460, width(t, 13, .semibold) + 58), 34, Ink.red, 1)
-        case .message(let t): return (min(520, width(t, 13, .medium) + 40), 36, Ink.dark, 0.95)
-        }
-    }
-
-    private var languageName: String { Catalog.language(m.language)?.native ?? m.language }
 
     @ViewBuilder private var face: some View {
         switch m.phase {
         case .idle:
-            if over {
+            if m.over {
                 HStack(spacing: 8) {
                     Keycap(text: m.key.short, talk: true, size: 12)
-                    Text(hint).font(.ovoz(13, .medium)).foregroundStyle(Ink.cream)
+                    Text(m.hint).font(.ovoz(13, .medium)).foregroundStyle(Ink.cream)
                 }
                 .fixedSize()
             } else { Color.clear }
@@ -98,7 +99,7 @@ struct PillView: View {
                 if handsFree { round("xmark", L("Bekor qilish (esc)", "Отмена (esc)", "Cancel (esc)"), white: false) { m.onCancel?() } }
                 if command { Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold)) }
                 Wave(voice: voice)
-                if !m.language.isEmpty { Text(languageName).font(.ovoz(12, .medium)).opacity(0.88).contentTransition(.opacity) }
+                if !m.language.isEmpty { Text(m.languageName).font(.ovoz(12, .medium)).opacity(0.88).contentTransition(.opacity) }
                 if handsFree {
                     Text(m.began, style: .timer).font(.ovoz(12, .semibold)).monospacedDigit().frame(width: 34)
                     round("stop.fill", L("Tugatish", "Закончить", "Finish"), white: true) { m.onStop?() }
@@ -219,12 +220,15 @@ struct Check: View {
 
 /// Lets the pill's buttons work with one click while another app stays active.
 final class ClickThroughHostingView<V: View>: NSHostingView<V> {
+    var onMouse: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); onMouse?() }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); onMouse?() }
 }
 
 /// A borderless panel that never takes focus, so text still goes to the app you're in.
 final class PillWindow {
-    static let size = NSSize(width: 580, height: 190)
+    static let size = NSSize(width: 580, height: 190), bottom: CGFloat = 12
     let model = PillModel()
     let panel: NSPanel
     private var hideWork: DispatchWorkItem?
@@ -243,6 +247,12 @@ final class PillWindow {
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: PillWindow.size)
         panel.contentView = host
+        panel.ignoresMouseEvents = true
+        // over other apps the first one hears the mouse, over Ovoz's own windows the second, on the pill the tracking area
+        NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in self?.aim() }
+        NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in self?.aim(); return e }
+        host.onMouse = { [weak self] in self?.aim() }
+        host.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: host))
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
                                                queue: .main) { [weak self] _ in self?.place() }
     }
@@ -268,12 +278,24 @@ final class PillWindow {
         }
     }
 
-    func refreshVisibility() {
-        // clicks go through it to the app below unless there's something on it to click
+    /// The window is far bigger than the pill, and one that takes clicks takes them on its empty parts too. So it only takes
+    /// them while the mouse is on a pill with something to click.
+    func aim(_ mouse: NSPoint = NSEvent.mouseLocation) {
+        let clickable: Bool
         switch model.phase {
-        case .idle, .listening(handsFree: true, _): panel.ignoresMouseEvents = false
-        default: panel.ignoresMouseEvents = true
+        case .idle: clickable = model.showIdle
+        case let .listening(handsFree, _): clickable = handsFree
+        default: clickable = false
         }
+        let s = model.shape
+        let on = clickable && NSRect(x: panel.frame.midX - s.width / 2, y: panel.frame.minY + Self.bottom, width: s.width, height: s.height).contains(mouse)
+        if panel.ignoresMouseEvents == on { panel.ignoresMouseEvents = !on }
+        let over = on && model.phase == .idle
+        if model.over != over { model.over = over }
+    }
+
+    func refreshVisibility() {
+        aim()
         if model.phase == .idle && !model.showIdle {
             // let it shrink away first
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in

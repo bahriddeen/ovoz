@@ -1,4 +1,5 @@
 // Headless check of the engine and the text pipeline on real speech: ./build.sh, then Tests/run.sh
+import AppKit
 import Foundation
 
 var failed = false
@@ -198,6 +199,17 @@ check(License.read(200, Data("<html>Sign in to Wi-Fi".utf8)) == .unreachable && 
 let space = Shortcut(key: 49, mods: Shortcut.option, name: "space")
 check(Shortcut.load(nil, or: space) == space && Shortcut.load("off", or: space) == nil && Shortcut.load("ctrlCmdV", or: space)?.caps == ["⌃", "⌘", "V"]
       && Shortcut.load(Shortcut(key: 9, mods: 4352, name: ":").stored, or: space)?.name == ":" && Shortcut.load("nonsense", or: space) == space, "reads shortcuts, also those of 1.0")
+
+// the pill's window is never shown here; it only answers where it would take a click
+_ = NSApplication.shared
+let pill = PillWindow(Voice()), pf = pill.panel.frame
+func takes(_ x: CGFloat, _ y: CGFloat) -> Bool { pill.aim(NSPoint(x: pf.midX + x, y: pf.minY + y)); return !pill.panel.ignoresMouseEvents }
+check(!takes(0, 100) && !takes(-60, 16) && !takes(60, 16) && !takes(0, 5) && !takes(0, 30), "clicks around the idle pill go to the app below")
+check(takes(0, 16) && pill.model.over && takes(60, 40) && !takes(0, 100) && !pill.model.over && !takes(60, 40), "the pill itself takes them, grows under the mouse and lets go")
+pill.model.phase = .listening(handsFree: true, command: false); pill.model.preview = "words above the pill"
+check(takes(-70, 30) && takes(70, 30) && !takes(0, 80) && !takes(200, 30), "hands-free: only its buttons' capsule takes clicks, the words above don't")
+pill.model.phase = .listening(handsFree: false, command: false); check(!takes(0, 30), "nothing to click while the key is held")
+pill.model.phase = .idle; pill.model.showIdle = false; check(!takes(0, 16), "a hidden pill takes no clicks")
 
 Tongue.current = .uz
 check(["tg", "ky", "de"].compactMap(Catalog.language).map(\.localName) == ["tojikcha", "qirg‘izcha", "nemischa"], "Uzbek names of languages")
