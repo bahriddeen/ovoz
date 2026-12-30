@@ -4,6 +4,8 @@ Dictation for the Mac that runs entirely on your computer. Hold a key, speak, an
 
 **Website: [ovoz.bahriddin.com](https://ovoz.bahriddin.com)**
 
+The ready-made app is sold once, without a subscription: it opens with a license key, which you can [buy on the website](https://ovoz.bahriddin.com/en/pricing). The source is here for anyone to read, change and build.
+
 Speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) by Daniil Karaush. Ovoz is GPL-3.0, like tinyasr.
 
 ## Install or update
@@ -21,7 +23,7 @@ Or install it by hand:
    ```sh
    xattr -dr com.apple.quarantine /Applications/Ovoz.app
    ```
-3. Follow the setup: allow the microphone and Accessibility. If you use fn, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**.
+3. Follow the setup: enter the key from your email, allow the microphone and Accessibility. If you use fn, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**.
 
 You need a Mac with Apple Silicon and macOS 14 or later. Polish and editing by voice use Apple Intelligence, which needs macOS 26.
 
@@ -75,6 +77,7 @@ Here is what happens to your words, all on the Mac:
 | File | What it does |
 |---|---|
 | `Sources/Engine.swift`, `Catalog.swift` | tinyasr: models, language ID, streaming, downloads |
+| `Sources/License.swift` | The license key |
 | `Sources/Controller.swift` | Keys, recording and delivery |
 | `Sources/TextPipeline.swift` | Text clean-up |
 | `Sources/Inserter.swift` | Typing into other apps |
