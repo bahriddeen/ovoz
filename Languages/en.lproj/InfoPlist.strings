@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Ovoz turns your speech into text, entirely on this Mac.";
+"NSDesktopFolderUsageDescription" = "Ovoz saves a recording’s text next to the recording.";
+"NSDocumentsFolderUsageDescription" = "Ovoz saves a recording’s text next to the recording.";
+"NSDownloadsFolderUsageDescription" = "Ovoz saves a recording’s text next to the recording.";
+"NSRemovableVolumesUsageDescription" = "Ovoz saves a recording’s text next to the recording.";

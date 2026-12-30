@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Ovoz gapingizni shu Mac’ning o‘zida matnga aylantiradi.";
+"NSDesktopFolderUsageDescription" = "Ovoz yozuvning matnini shu yozuv yoniga saqlaydi.";
+"NSDocumentsFolderUsageDescription" = "Ovoz yozuvning matnini shu yozuv yoniga saqlaydi.";
+"NSDownloadsFolderUsageDescription" = "Ovoz yozuvning matnini shu yozuv yoniga saqlaydi.";
+"NSRemovableVolumesUsageDescription" = "Ovoz yozuvning matnini shu yozuv yoniga saqlaydi.";

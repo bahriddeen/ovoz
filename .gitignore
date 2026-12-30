@@ -1,0 +1,5 @@
+build/
+signing/
+tinyasr/
+.DS_Store
+*.iconset/

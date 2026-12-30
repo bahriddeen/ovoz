@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Ovoz превращает вашу речь в текст прямо на этом Mac.";
+"NSDesktopFolderUsageDescription" = "Ovoz сохраняет текст записи рядом с самой записью.";
+"NSDocumentsFolderUsageDescription" = "Ovoz сохраняет текст записи рядом с самой записью.";
+"NSDownloadsFolderUsageDescription" = "Ovoz сохраняет текст записи рядом с самой записью.";
+"NSRemovableVolumesUsageDescription" = "Ovoz сохраняет текст записи рядом с самой записью.";
