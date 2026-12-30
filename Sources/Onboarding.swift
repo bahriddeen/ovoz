@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// First launch, one thing per screen: what it does, your languages, the two permissions macOS requires, the key, and a
+/// First launch, one thing per screen: what it does, the key you bought, your languages, the two permissions macOS requires, the key, and a
 /// real try. On the cloth lies what the screen is about; it answers as soon as something changes.
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     private static var current: OnboardingWindow?
@@ -36,7 +36,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         window.backgroundColor = NSColor(Theme.cloth)
         window.center()
         window.delegate = self
-        let host = NSHostingView(rootView: OnboardingView(c: c, settings: c.settings, downloader: c.downloader, step: step, close: { [weak self] in self?.window.close() }))
+        let host = NSHostingView(rootView: OnboardingView(c: c, settings: c.settings, downloader: c.downloader, license: c.license, step: step, alone: step == .license && c.settings.onboarded && Permission.typing, close: { [weak self] in self?.window.close() }))
         host.sizingOptions = []
         window.contentView = host
     }
@@ -54,10 +54,12 @@ struct OnboardingView: View {
     @ObservedObject var c: Controller
     @ObservedObject var settings: Settings
     @ObservedObject var downloader: Downloader
+    @ObservedObject var license: License
     @State var step: Step
+    var alone = false           // only the key is missing: everything else was set up before
     let close: () -> Void
 
-    enum Step: Int, CaseIterable { case welcome, languages, microphone, typing, key, practice }
+    enum Step: Int, CaseIterable { case welcome, license, languages, microphone, typing, key, practice }
     @State private var mic = Permission.microphone
     @State private var typing = Permission.typing
     @State private var fnConflict = FnKey.conflicts
@@ -88,6 +90,7 @@ struct OnboardingView: View {
         .onReceive(timer) { _ in look() }
         .onAppear { enter() }
         .onChange(of: step) { enter() }
+        .onChange(of: license.active) { if step == .license, license.active, !alone { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if step == .license { move(1) } } } }
         .onChange(of: c.phase) { if step == .key, c.phase != .idle { pressed = true } }
         .onDisappear(perform: stopListening)
     }
@@ -97,6 +100,9 @@ struct OnboardingView: View {
     @ViewBuilder private var object: some View {
         switch step {
         case .welcome: SpeakingMark().frame(width: 150, height: 150)
+        case .license:
+            Group { if license.active { Check().scaleEffect(7) } else { Image(systemName: "key.fill").resizable().scaledToFit() } }
+                .foregroundStyle(.white).frame(width: 112, height: 112).accessibilityHidden(true)
         case .languages:
             VStack(spacing: 9) {
                 ForEach(settings.languages.prefix(4), id: \.self) { LanguageChip(code: $0, settings: settings, downloader: downloader).transition(.scale(scale: 0.7).combined(with: .opacity)) }
@@ -116,6 +122,7 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: welcome
+                case .license: licence
                 case .languages: languages
                 case .microphone: microphone
                 case .typing: accessibility
@@ -145,6 +152,17 @@ struct OnboardingView: View {
                    "In any app, hold one key and speak. The text appears where your cursor is. No internet needed: your voice stays on this Mac."))
             Labeled(L("Ilova tili", "Язык приложения", "App language")) { Choice(options: Tongue.allCases.map { ($0, $0.name) }, value: $settings.tongue) }
         }
+    }
+
+    private var licence: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            head(L("Kalitingizni kiriting", "Введите ваш ключ", "Enter your key"),
+                 L("U xariddan keyin emailingizga kelgan. Internet faqat shu yerda bir marta kerak, keyin Ovoz internetsiz ishlaydi.",
+                   "Он пришёл вам на почту после покупки. Интернет нужен один раз, чтобы его проверить, дальше Ovoz работает без него.",
+                   "It came to your email after you paid. The internet is needed once, to check it. After that Ovoz works without it."))
+            if license.active { Done(L("Ovoz ochildi. Rahmat!", "Ovoz открыт. Спасибо!", "Ovoz is unlocked. Thank you!")) } else { LicenseForm(license: license) }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.85), value: license.active)
     }
 
     private var languages: some View {
@@ -242,12 +260,14 @@ struct OnboardingView: View {
             HStack(alignment: .center, spacing: 5) {
                 ForEach(Step.allCases, id: \.self) { s in Capsule().fill(s.rawValue <= step.rawValue ? Theme.voice : Theme.muted.opacity(0.35)).frame(width: 4.5, height: s == step ? 26 : 11) }
             }
-            .frame(height: 26)
+            .frame(height: 26).opacity(alone ? 0 : 1).accessibilityHidden(alone)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L("\(Step.allCases.count) qadamdan \(step.rawValue + 1)-si", "Шаг \(step.rawValue + 1) из \(Step.allCases.count)", "Step \(step.rawValue + 1) of \(Step.allCases.count)"))
             Spacer()
-            if step != .welcome { Button(L("Orqaga", "Назад", "Back")) { move(-1) }.buttonStyle(Cap(kind: .line)) }
-            if step == .practice {
+            if step != .welcome, !alone { Button(L("Orqaga", "Назад", "Back")) { move(-1) }.buttonStyle(Cap(kind: .line)) }
+            if step == .license, !license.active {
+                // nothing to skip to: Ovoz doesn’t work without the key
+            } else if step == .practice || alone {
                 Button(L("Tayyor", "Готово", "Done")) { close() }.buttonStyle(Cap())      // no Return here: it sends the message
             } else {
                 Button(stepDone ? (step == .welcome ? L("Boshlash", "Начать", "Get started") : L("Davom etish", "Дальше", "Continue")) : L("Keyinroq", "Позже", "Later")) { move(1) }

@@ -8,6 +8,7 @@ struct SettingsPage: View {
     @ObservedObject var settings: Settings
     @ObservedObject var library: Library
     let hub: Hub
+    @ObservedObject private var license: License
     @State private var mics: [InputDevice] = []
     @State private var login = false
     @State private var micOK = true
@@ -15,7 +16,10 @@ struct SettingsPage: View {
     @State private var fnConflict = false
     @State private var shorter: Keep?           // asked to confirm: it would delete texts
     @State private var forgetting = false
+    @State private var releasing = false
     private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+
+    init(c: Controller, settings: Settings, library: Library, hub: Hub) { self.c = c; self.settings = settings; self.library = library; self.hub = hub; license = c.license }
 
     var body: some View {
         Sheet(title: Page.settings.name) {
@@ -44,6 +48,14 @@ struct SettingsPage: View {
             Text(L("Aytilgan matnlar, yozuv matnlari va so‘zlar hisobi o‘chadi. Lug‘at, shablonlar va eslatmalar qoladi. Buni qaytarib bo‘lmaydi.",
                    "Исчезнут надиктованные тексты, тексты записей и счёт слов. Словарь, шаблоны и заметки останутся. Отменить это нельзя.",
                    "Your dictated texts, transcripts and word counts go. The dictionary, snippets and notes stay. This can’t be undone."))
+        }
+        .confirmationDialog(L("Kalit bo‘shatilsinmi?", "Освободить ключ?", "Free up the key?"), isPresented: $releasing) {
+            Button(L("Bo‘shatish", "Освободить", "Free up")) { release() }
+            Button(L("Bekor", "Отмена", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Ovoz shu Mac’da ishlamay qoladi, kalitni boshqa Mac’da ishlatsa bo‘ladi. Tarix va sozlamalar joyida qoladi.",
+                   "Ovoz перестанет работать на этом Mac, а ключ можно будет ввести на другом. История и настройки останутся.",
+                   "Ovoz stops working on this Mac and the key can be used on another one. Your history and settings stay."))
         }
     }
 
@@ -126,12 +138,16 @@ struct SettingsPage: View {
     private var about: some View {
         Block(L("Ovoz haqida", "Об Ovoz", "About Ovoz"), last: true) {
             Row(L("Versiya ", "Версия ", "Version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")) {
-                Button(L("Yangisini ko‘rish", "Посмотреть новые", "See new versions")) { open("https://github.com/bahriddeen/ovoz/releases/latest") }.buttonStyle(Cap(kind: .line, small: true))
+                Button(L("Yangisini ko‘rish", "Посмотреть новые", "See new versions")) { Site.open(Site.page("install")) }.buttonStyle(Cap(kind: .line, small: true))
+            }
+            Row(L("Kalit", "Ключ", "Key"), license.active ? "…" + license.key.suffix(4) : L("Ovoz kalitsiz ishlamaydi.", "Без ключа Ovoz не работает.", "Ovoz doesn’t work without one.")) {
+                if license.active { Button(L("Kalitni bo‘shatish…", "Освободить ключ…", "Free up the key…")) { releasing = true }.buttonStyle(Cap(kind: .line, small: true)).disabled(license.busy) }
+                else { Button(L("Kiritish", "Ввести", "Enter it")) { c.showLicense() }.buttonStyle(Cap(small: true)) }
             }
             Row(L("Birinchi sozlash", "Первая настройка", "First setup")) { Button(L("Qayta ochish", "Открыть снова", "Open again")) { c.showOnboarding() }.buttonStyle(Cap(kind: .line, small: true)) }
             HStack(spacing: 18) {
-                link(L("Sayt", "Сайт", "Website"), "https://get-ovoz.vercel.app/" + (settings.tongue == .uz ? "" : settings.tongue.rawValue + "/"))
-                link(L("Savol yoki xato", "Вопрос или ошибка", "Question or problem"), "https://github.com/bahriddeen/ovoz/issues")
+                link(L("Sayt", "Сайт", "Website"), Site.page())
+                link(L("Savol yoki xato", "Вопрос или ошибка", "Question or problem"), Site.help)
                 link(L("Kod (GPL-3.0)", "Код (GPL-3.0)", "Source (GPL-3.0)"), "https://github.com/bahriddeen/ovoz")
             }
             .padding(.top, 16)
@@ -156,9 +172,13 @@ struct SettingsPage: View {
         }
     }
 
-    private func open(_ url: String) { NSWorkspace.shared.open(URL(string: url)!) }
+    private func release() {
+        Task { @MainActor in
+            if await !license.release() { hub.say(L("Bo‘lmadi. Internetni tekshiring", "Не получилось. Проверьте интернет", "That didn’t work. Check your internet")) }
+        }
+    }
     private func link(_ name: String, _ url: String) -> some View {
-        Button(name) { open(url) }.buttonStyle(.plain).font(.ovoz(13, .semibold)).foregroundStyle(Theme.accent).accessibilityAddTraits(.isLink)
+        Button(name) { Site.open(url) }.buttonStyle(.plain).font(.ovoz(13, .semibold)).foregroundStyle(Theme.accent).accessibilityAddTraits(.isLink)
     }
 }
 

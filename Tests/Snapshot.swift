@@ -14,6 +14,7 @@ enum Snapshot {
         c.settings.languages = ["uz", "ru", "en"]
         Recorder.fake = "silence"           // no such file, so the first setup hears nothing instead of the real microphone
         fill(c.library)
+        c.license.pretend(true)
         let size = (env["OVOZ_SIZE"] ?? "1080x720").split(separator: "x").compactMap { Double($0) }
         let hub = { NSApp.windows.first { $0.frameAutosaveName == "OvozHub" } }
         var steps: [Step] = []
@@ -47,6 +48,11 @@ enum Snapshot {
                     steps.append(Step(name: "close", wait: 0.05, window: { nil }) { w?.close(); Permission.pretendNone = false })
                 }
             }
+        }
+        for (name, problem) in [("empty", nil), ("wrong", .unknown), ("full", .full), ("ended", .ended), ("offline", .unreachable)] as [(String, License.Answer?)] {
+            var w: NSWindow?
+            steps.append(Step(name: "key-\(name)", window: { w }) { hub()?.orderOut(nil); c.settings.appearance = .light; c.license.pretend(false, problem); w = OnboardingWindow.show(c, at: .license) })
+            steps.append(Step(name: "close", wait: 0.05, window: { nil }) { w?.close(); c.license.pretend(true) })
         }
         extra(c, hub, &steps)
         steps = steps.filter { s in s.name == "close" || only.map { $0.firstMatch(in: s.name, range: NSRange(s.name.startIndex..., in: s.name)) != nil } ?? true }

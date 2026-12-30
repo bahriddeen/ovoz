@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDelegate {
     let settings = Settings()
     let library = Library()
+    let license = License()
     let downloader = Downloader()
     let asr = Engine()
     let recorder = Recorder()
@@ -75,6 +76,9 @@ final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSMen
             guard let self, self.phase == .idle, !NSApp.isActive else { return }
             self.pill.set(.done(L("Matn tayyor: ", "Текст готов: ", "Transcribed: ") + t.name), hideAfter: 2.5)
         }
+        license.$active.removeDuplicates().dropFirst().filter { !$0 }.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            if self?.phase == .idle { self?.showLicense() }
+        }.store(in: &bag)
         settings.$pill.sink { [weak self] p in
             self?.pill.model.showIdle = p == .always
             DispatchQueue.main.async { self?.pill.refreshVisibility() }
@@ -100,9 +104,11 @@ final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSMen
         #endif
         if settings.onboarded {
             talk.start()
+            if !license.active { showLicense() }
         } else {
             showOnboarding()
         }
+        license.watch()
     }
 
     /// Loads a pack ahead of time so the first dictation doesn't wait for it.
@@ -165,6 +171,10 @@ final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSMen
 
     func start(_ kind: Kind) {
         guard phase == .idle else { return }
+        guard license.active else {
+            // holding the key is also how people use fn for other things, so only a clear request opens the window
+            return kind == .handsFree ? showLicense() : flash(L("Ovoz’ga kalit kerak", "Для Ovoz нужен ключ", "Ovoz needs a key"))
+        }
         guard ready else { return flash(setupError ?? L("Ovoz ishga tushyapti…", "Ovoz запускается…", "Ovoz is starting…")) }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
@@ -371,6 +381,7 @@ final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSMen
     // MARK: files
 
     @objc func transcribeFiles() {
+        guard license.active else { return showLicense() }
         HubWindow.show(self, page: .files)
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.audio, .movie, .audiovisualContent]

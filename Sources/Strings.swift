@@ -32,7 +32,9 @@ enum MacWords {
     private static let russian = Locale.preferredLanguages.map(Catalog.base).first { $0 != "uz" } == "ru"
     static let settings = russian ? "Системные настройки" : "System Settings"
     static let microphone = russian ? "Микрофон" : "Microphone"
-    static let accessibility = russian ? "Универсальный доступ" : "Accessibility"
+    /// macOS 27 renamed the list.
+    static let accessibility = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 27, minorVersion: 0, patchVersion: 0))
+        ? (russian ? "Управление устройством и доступ к данным" : "Device Control and Data Access") : (russian ? "Универсальный доступ" : "Accessibility")
     static let pressGlobe = russian ? "Нажатие клавиши 🌐" : "Press 🌐 key to"
     static let nothing = russian ? "действие не требуется" : "Do Nothing"
 }

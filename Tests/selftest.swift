@@ -155,6 +155,46 @@ check(lib.files.first?.language == "uk", "reads a recording in the language chos
 settings.languages = ["ru"]
 check(recordings.language == nil, "forgets that choice when the language is no longer one of the user's")
 
+// MARK: the key: a small Polar that lets one Mac in
+final class Shop { var up = true, sold = true, mac: String?, last: [String: String] = [:] }
+let shop = Shop()
+let answer: (String, [String: String]) async -> (Int, Data)? = { what, body in
+    shop.last = body
+    func say(_ n: Int, _ s: String) -> (Int, Data) { (n, Data(s.utf8)) }
+    guard shop.up else { return nil }
+    guard body["key"] == "OVOZ-1", shop.sold || what == "activate" else { return say(404, #"{"error":"ResourceNotFound","detail":"Not found"}"#) }
+    if what == "activate" {
+        guard shop.sold else { return say(403, #"{"error":"NotPermitted","detail":"License key is no longer active. This license key can not be activated."}"#) }
+        guard shop.mac == nil else { return say(403, #"{"error":"NotPermitted","detail":"License key activation limit already reached"}"#) }
+        shop.mac = UUID().uuidString
+        return say(200, "{\"id\":\"\(shop.mac!)\"}")
+    }
+    guard body["activation_id"] == shop.mac else { return say(404, #"{"error":"ResourceNotFound","detail":"Not found"}"#) }
+    if what == "deactivate" { shop.mac = nil; return say(204, "") }
+    return say(200, #"{"id":"x","status":"granted"}"#)
+}
+func later(_ days: Double) -> Date { Date().addingTimeInterval(days * 86400) }
+func key(_ mac: String = "A") -> License { License(mac: mac, send: answer) }     // as after starting the app again
+var k = key()
+check(!k.active, "locked without a key")
+await k.unlock("OVOZ-2"); check(!k.active && k.problem == .unknown, "a wrong key doesn't unlock")
+shop.up = false; await k.unlock("OVOZ-1"); check(!k.active && k.problem == .unreachable, "no internet: says so, stays locked"); shop.up = true
+await k.unlock(" OVOZ-1\n"); check(k.active && k.problem == nil, "the right key unlocks, spaces around it or not")
+check(shop.last["label"]?.contains("Mac") == true && shop.last.count == 3, "sends only the key, the shop and the kind of Mac: \(shop.last.keys.sorted())")
+shop.up = false; k = key(); await k.check(now: later(400)); check(k.active, "stays unlocked after a restart and a year offline"); shop.up = true
+check(!key("B").active, "settings copied to another Mac don't unlock it")
+let b = key("B"); await b.unlock("OVOZ-1"); check(!b.active && b.problem == .full, "one key, one Mac")
+k = key(); check(k.active, "a refused Mac doesn't lock the first one")
+shop.up = false; check(await !k.release() && k.active, "can't be freed offline, and stays unlocked"); shop.up = true
+check(await k.release() && !k.active && !key().active && k.key == "OVOZ-1", "freed: this Mac locks, and remembers the key")
+await b.unlock("OVOZ-1"); check(b.active && key("B").active, "and the other Mac can use it")
+shop.sold = false
+await b.check(now: later(6)); check(b.active, "asks once a week, not more")
+await b.check(now: later(8)); check(!b.active && b.problem == .ended && !key("B").active, "a refunded key stops working")
+await b.unlock("OVOZ-1"); check(!b.active && b.problem == .ended, "and can't be used again")
+check(License.read(200, Data("<html>Sign in to Wi-Fi".utf8)) == .unreachable && License.read(404, Data("<html>".utf8)) == .unreachable && License.read(500, Data()) == .unreachable && License.read(404, Data(#"{"detail":"Not Found"}"#.utf8)) == .unreachable,
+      "a Wi-Fi sign-in page or an outage says nothing about the key")
+
 let space = Shortcut(key: 49, mods: Shortcut.option, name: "space")
 check(Shortcut.load(nil, or: space) == space && Shortcut.load("off", or: space) == nil && Shortcut.load("ctrlCmdV", or: space)?.caps == ["⌃", "⌘", "V"]
       && Shortcut.load(Shortcut(key: 9, mods: 4352, name: ":").stored, or: space)?.name == ":" && Shortcut.load("nonsense", or: space) == space, "reads shortcuts, also those of 1.0")

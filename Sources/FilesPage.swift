@@ -60,7 +60,7 @@ struct FilesPage: View {
 
     private func take(_ urls: [URL]) -> Bool {
         let media = urls.filter { (UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audiovisualContent) ?? false) }
-        if media.isEmpty { hub.say(L("Bu audio yoki video emas", "Это не аудио и не видео", "That’s not audio or video")) } else { files.add(media) }
+        if media.isEmpty { hub.say(L("Bu audio yoki video emas", "Это не аудио и не видео", "That’s not audio or video")) } else if c.license.active { files.add(media) } else { c.showLicense() }
         return !media.isEmpty
     }
 }

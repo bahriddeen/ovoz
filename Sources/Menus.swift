@@ -6,6 +6,7 @@ extension Controller {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         if let setupError { menu.addItem(withTitle: setupError, action: nil, keyEquivalent: "").image = symbol("exclamationmark.triangle") }
+        if !license.active { add(L("Kalitni kiritish…", "Ввести ключ…", "Enter your key…"), "key", #selector(showLicense), to: menu) }
         if !Inserter.trusted { add(L("Sozlashni tugatish…", "Завершить настройку…", "Finish setting up…"), "exclamationmark.circle", #selector(showOnboarding), to: menu) }
         add(phase == .idle ? L("Gapirishni boshlash", "Начать диктовку", "Start dictating") : L("Gapirishni tugatish", "Закончить диктовку", "Finish dictating"),
             "mic", #selector(toggle), to: menu)
@@ -84,6 +85,7 @@ extension Controller {
     @objc func showSettings() { HubWindow.show(self, page: .settings) }
     @objc func showLanguages() { HubWindow.show(self, page: .languages) }
     @objc func showOnboarding() { OnboardingWindow.show(self) }
+    @objc func showLicense() { OnboardingWindow.show(self, at: .license) }
 
     /// ⌘Z: what was just deleted comes back first, even with the cursor in a text box, which would answer ⌘Z itself.
     @objc func takeBack(_ sender: Any?) {
