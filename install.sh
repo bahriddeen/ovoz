@@ -11,7 +11,7 @@ APP=/Applications/Ovoz.app
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 echo "Downloading Ovoz (about 75 MB)..."
-curl -fL --progress-bar -o "$T/Ovoz.zip" https://github.com/bahriddeen/ovoz/releases/latest/download/Ovoz.zip
+curl -fL --progress-bar -o "$T/Ovoz.zip" https://ovoz.bahriddin.com/Ovoz.zip
 ditto -x -k "$T/Ovoz.zip" "$T"
 # only accept an app signed with Ovoz's own certificate; the old app is untouched until this passes
 codesign --verify --deep --strict -R='identifier "uz.ovoz.app" and certificate leaf = H"0b821a7eb2db04203a16beb7f9a476abd3020757"' "$T/Ovoz.app"

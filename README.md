@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/bahriddeen/ovoz/main/install.sh | s
 
 Or install it by hand:
 
-1. Download `Ovoz.zip` from [Releases](../../releases), unzip it, and move **Ovoz** to Applications.
+1. Download [`Ovoz.zip`](https://ovoz.bahriddin.com/Ovoz.zip), unzip it, and move **Ovoz** to Applications.
 2. The app isn't notarized by Apple, so macOS stops it the first time you open it. In **System Settings → Privacy & Security**, press **Open Anyway**. If macOS says the app is damaged, run this once:
    ```sh
    xattr -dr com.apple.quarantine /Applications/Ovoz.app
